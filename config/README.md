@@ -73,7 +73,7 @@ export MOJKIT_CONFIG_SERVICE_ENVIRONMENT=production
 
 Coercion: `"true"` / `"false"` become booleans, numeric strings become numbers, everything else stays a string.
 
-The parser is generic. `MOJKIT_CONFIG_SERVER_PORT=8080` becomes `{ server: { port: 8080 } }` even though `server` is not in `MojkitConfig` and startup does not open a port. A primitive env value replaces an object at that key, so do not set `MOJKIT_CONFIG_DOMAINS_...`.
+The parser accepts any path, including keys that are not on `MojkitConfig`. A primitive env value replaces an object at that key, so do not set `MOJKIT_CONFIG_DOMAINS_...`.
 
 ## API
 
@@ -102,5 +102,3 @@ Nested plain objects are deep-merged. Arrays and primitives from the higher-prec
 ```bash
 bun test __tests__/config/config.test.ts __tests__/config/optional-config.test.ts
 ```
-
-Some cases in `config.test.ts` still expect a `server.host` / `server.port` default. Those fields are not in `RESOLVED_DEFAULTS` or `MojkitConfig`. Do not add a server section to match the test; the typed contract is `service`, `domains`, and `messageBus`.

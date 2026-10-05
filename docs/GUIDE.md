@@ -167,8 +167,6 @@ A domain module may live in its own file and be placed under `domains`, as `exam
 
 `Mojkit.start()` connects with the resolved `messageBus`. Set `messageBus.url` and `messageBus.prefetchCount` in the config file, or override them with the variables above. When `url` is omitted, the transport uses `RABBITMQ_URL`, or `amqp://guest:guest@localhost:5672` when that variable is unset. When `prefetchCount` is omitted, the transport uses `2`.
 
-There is no `server.host` / `server.port` in `MojkitConfig`. Older notes and `config/__tests__` still mention a `server` section. Startup does not open an HTTP port.
-
 ### Start
 
 ```typescript
@@ -253,7 +251,7 @@ Coercion:
 - numeric strings become numbers
 - everything else stays a string
 
-The parser accepts any path. `MOJKIT_CONFIG_SERVER_PORT=8080` becomes `{ server: { port: 8080 } }` even though `server` is not part of the typed config and nothing in startup reads it. Do not put secrets or domain handlers in env vars. A primitive env value overwrites an object at that key, which will break `domains` if you set `MOJKIT_CONFIG_DOMAINS_...`.
+The parser accepts any path, including keys that are not on `MojkitConfig`. Do not put secrets or domain handlers in env vars. A primitive env value overwrites an object at that key, which will break `domains` if you set `MOJKIT_CONFIG_DOMAINS_...`.
 
 ### Load and cache
 
@@ -902,7 +900,7 @@ E2E tests in `__tests__/e2e/cross-instance.test.ts` construct a small in-process
 Do not implement a service against these, and do not "correct" this guide back toward them. They are leftovers in types, comments, or sibling packages.
 
 1. `getConfig` and `ConfigGenerator` are gone. Use `Config.getInstance().load()`.
-2. There is no HTTP server in core. `MOJKIT_CONFIG_SERVER_PORT` is only what the generic env parser would produce.
+2. There is no HTTP server in core.
 3. `app` always uses RabbitMQ. In-process dispatch is commented out.
 4. Plain `await app.Ns.command(payload)` does not return the handler result. Only `.await()` / `.on()` set `awaitResponse`.
 5. `.await(eventNames)` does not subscribe to those events. The names are stored on `context.events`, and the transport reads `context.awaitedEvents`.

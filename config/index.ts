@@ -40,7 +40,7 @@ function deepMerge<T extends Record<string, any>>(
 
 /**
  * Parse environment variables prefixed with MOJKIT_CONFIG_ into nested config object.
- * Example: MOJKIT_CONFIG_SERVER_PORT=8080 → { server: { port: 8080 } }
+ * Example: MOJKIT_CONFIG_SERVICE_NAME=orders → { service: { name: "orders" } }
  */
 function parseEnvConfig(): Partial<MojkitConfig> {
   const config: any = {};

@@ -63,8 +63,7 @@ describe("Config", () => {
 
       const config = await Config.getInstance().load();
 
-      expect(config.server?.host).toBe("0.0.0.0");
-      expect(config.server?.port).toBe(7000);
+      expect(config.messageBus).toEqual({});
       expect(config.service?.name).toBe("mojkit-service");
       expect(config.service?.environment).toBe("development");
     });
@@ -75,8 +74,7 @@ describe("Config", () => {
         export default async function config() {
           return {
             domains: { "Test.Domain": {} },
-            messageBus: {},
-            server: { host: "localhost", port: 8080 },
+            messageBus: { url: "amqp://file", prefetchCount: 4 },
             service: { name: "custom-service", environment: "production" },
           };
         }
@@ -85,8 +83,8 @@ describe("Config", () => {
 
       const config = await Config.getInstance().load();
 
-      expect(config.server?.host).toBe("localhost");
-      expect(config.server?.port).toBe(8080);
+      expect(config.messageBus.url).toBe("amqp://file");
+      expect(config.messageBus.prefetchCount).toBe(4);
       expect(config.service?.name).toBe("custom-service");
       expect(config.service?.environment).toBe("production");
     });
@@ -97,24 +95,23 @@ describe("Config", () => {
         export default async function config() {
           return {
             domains: { "Test.Domain": {} },
-            messageBus: {},
-            server: { host: "file-host", port: 4000 },
-            service: { name: "file-service" },
+            messageBus: { url: "amqp://file", prefetchCount: 4 },
+            service: { name: "file-service", environment: "staging" },
           };
         }
       `);
       process.env.MOJKIT_CONFIG_PATH = configPath;
-      process.env.MOJKIT_CONFIG_SERVER_PORT = "7000";
+      process.env.MOJKIT_CONFIG_SERVICE_ENVIRONMENT = "production";
 
       const config = await Config.getInstance().load({
-        server: { host: "param-host" },
+        messageBus: { url: "amqp://params" },
         service: { name: "param-service" },
       });
 
-      expect(config.server?.port).toBe(7000);
-      expect(config.server?.host).toBe("param-host");
+      expect(config.service?.environment).toBe("production");
+      expect(config.messageBus.url).toBe("amqp://params");
+      expect(config.messageBus.prefetchCount).toBe(4);
       expect(config.service?.name).toBe("param-service");
-      expect(config.service?.environment).toBe("development");
     });
   });
 
@@ -125,16 +122,16 @@ describe("Config", () => {
         export default async function config() {
           return {
             domains: { "Custom.Domain": {} },
-            messageBus: {},
-            server: { host: "0.0.0.0", port: 8080 }
+            messageBus: { url: "amqp://loaded" },
+            service: { name: "loaded-service" },
           };
         }
       `);
       process.env.MOJKIT_CONFIG_PATH = configPath;
 
       const config = await Config.getInstance().load();
-      expect(config.server?.host).toBe("0.0.0.0");
-      expect(config.server?.port).toBe(8080);
+      expect(config.service?.name).toBe("loaded-service");
+      expect(config.messageBus.url).toBe("amqp://loaded");
     });
 
     it("should reload config when MOJKIT_CONFIG_PATH changes", async () => {
@@ -143,22 +140,22 @@ describe("Config", () => {
 
       writeConfig(path1, `
         export default async function config() {
-          return { domains: {}, messageBus: {}, server: { host: "first", port: 1111 } };
+          return { domains: {}, messageBus: {}, service: { name: "first" } };
         }
       `);
       writeConfig(path2, `
         export default async function config() {
-          return { domains: {}, messageBus: {}, server: { host: "second", port: 2222 } };
+          return { domains: {}, messageBus: {}, service: { name: "second" } };
         }
       `);
 
       process.env.MOJKIT_CONFIG_PATH = path1;
       const config1 = await Config.getInstance().load();
-      expect(config1.server?.host).toBe("first");
+      expect(config1.service?.name).toBe("first");
 
       process.env.MOJKIT_CONFIG_PATH = path2;
       const config2 = await Config.getInstance().load();
-      expect(config2.server?.host).toBe("second");
+      expect(config2.service?.name).toBe("second");
     });
   });
 
@@ -169,19 +166,18 @@ describe("Config", () => {
         export default async function config() {
           return {
             domains: { "Test.Domain": {} },
-            messageBus: {},
-            server: { host: "localhost", port: 3000 }
+            messageBus: { url: "amqp://file", prefetchCount: 1 },
           };
         }
       `);
       process.env.MOJKIT_CONFIG_PATH = configPath;
 
       const config = await Config.getInstance().load({
-        server: { host: "localhost", port: 4000 },
+        messageBus: { url: "amqp://params", prefetchCount: 4 },
       });
 
-      expect(config.server?.host).toBe("localhost");
-      expect(config.server?.port).toBe(4000);
+      expect(config.messageBus.url).toBe("amqp://params");
+      expect(config.messageBus.prefetchCount).toBe(4);
     });
 
     it("should deep merge nested parameters", async () => {
@@ -214,20 +210,18 @@ describe("Config", () => {
           return {
             domains: {},
             messageBus: {},
-            server: { host: "localhost", port: 3000 }
+            service: { name: "file-service", environment: "staging" },
           };
         }
       `);
       process.env.MOJKIT_CONFIG_PATH = configPath;
-      process.env.MOJKIT_CONFIG_SERVER_HOST = "localhost";
-      process.env.MOJKIT_CONFIG_SERVER_PORT = "8080";
       process.env.MOJKIT_CONFIG_SERVICE_NAME = "env-service";
+      process.env.MOJKIT_CONFIG_SERVICE_ENVIRONMENT = "production";
 
       const config = await Config.getInstance().load();
 
-      expect(config.server?.host).toBe("localhost");
-      expect(config.server?.port).toBe(8080);
       expect(config.service?.name).toBe("env-service");
+      expect(config.service?.environment).toBe("production");
     });
 
     it("should parse nested environment variables", async () => {
@@ -241,11 +235,13 @@ describe("Config", () => {
         }
       `);
       process.env.MOJKIT_CONFIG_PATH = configPath;
-      process.env.MOJKIT_CONFIG_SERVER_EXTRA_NESTED_VALUE = "env-value";
+      process.env.MOJKIT_CONFIG_EXTRA_NESTED_VALUE = "env-value";
+      process.env.MOJKIT_CONFIG_EXTRA_COUNT = "8";
 
       const config = await Config.getInstance().load();
 
-      expect((config.server as any).extra?.nested?.value).toBe("env-value");
+      expect((config as any).extra?.nested?.value).toBe("env-value");
+      expect((config as any).extra?.count).toBe(8);
     });
 
     it("should prefer env over params and file", async () => {
@@ -255,16 +251,18 @@ describe("Config", () => {
           return {
             domains: {},
             messageBus: {},
-            server: { host: "localhost", port: 3000 }
+            service: { environment: "file" },
           };
         }
       `);
       process.env.MOJKIT_CONFIG_PATH = configPath;
-      process.env.MOJKIT_CONFIG_SERVER_PORT = "9000";
+      process.env.MOJKIT_CONFIG_SERVICE_ENVIRONMENT = "production";
 
-      const config = await Config.getInstance().load({ server: { host: "localhost", port: 5000 } });
+      const config = await Config.getInstance().load({
+        service: { environment: "params" },
+      });
 
-      expect(config.server?.port).toBe(9000);
+      expect(config.service?.environment).toBe("production");
     });
   });
 

@@ -25,7 +25,7 @@ Read `docs/GUIDE.md` before adding a service, a handler, a config sample, or an 
 
 ## Do not
 
-- Reintroduce `server.host` / `server.port` as framework config. Startup does not open an HTTP server.
+- Add an HTTP listen address to framework config. Startup does not open an HTTP server.
 - Document or generate `getConfig()`, `ConfigGenerator`, or `publishEvent({ name, data })`.
 - Register query names as `"Namespace.QueryName"`. The namespace is the domain key.
 - Claim class instances, in-process dispatch, event-await RPC, or query timeouts of 5000ms work. See section 14 of `docs/GUIDE.md`.
