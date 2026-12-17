@@ -12,12 +12,20 @@ export type CommandHandlerFunction = (
 ) => Promise<any>;
 
 /**
- * Class-based command handler.
+ * Instance shape produced by a class-based command handler.
  */
-export interface CommandHandlerClass {
+export interface CommandHandlerInstance {
   app?: any; // AppDispatcher instance, assigned at runtime
   handler(message: any, context: HandlerContext): Promise<any>;
 }
+
+/**
+ * Class-based command handler.
+ *
+ * Register the class constructor, not an instance. The invoker creates a new
+ * instance for every message.
+ */
+export type CommandHandlerClass = new () => CommandHandlerInstance;
 
 /**
  * Function-based query handler.
@@ -31,13 +39,20 @@ export type QueryHandlerFunction = (
 ) => Promise<any>;
 
 /**
- * Class-based query handler.
+ * Instance shape produced by a class-based query handler.
  */
-export interface QueryHandlerClass {
+export interface QueryHandlerInstance {
   app?: any; // AppDispatcher instance, assigned at runtime
-  handler(message: any, context: HandlerContext): Promise<any>;
   [key: string]: any; // Allow any method name for query handlers
 }
+
+/**
+ * Class-based query handler.
+ *
+ * Register the class constructor, not an instance. The invoker creates a new
+ * instance for every message and calls the method named by `methods[0].method`.
+ */
+export type QueryHandlerClass = new () => QueryHandlerInstance;
 
 /**
  * Function-based saga (event) handler.
@@ -51,12 +66,20 @@ export type SagaHandlerFunction = (
 ) => Promise<any>;
 
 /**
- * Class-based saga (event) handler.
+ * Instance shape produced by a class-based saga (event) handler.
  */
-export interface SagaHandlerClass {
+export interface SagaHandlerInstance {
   app?: any; // AppDispatcher instance, assigned at runtime
-  handler?(message: any, context: HandlerContext): Promise<any>;
+  handler(message: any, context: HandlerContext): Promise<any>;
 }
+
+/**
+ * Class-based saga (event) handler.
+ *
+ * Register the class constructor, not an instance. The invoker creates a new
+ * instance for every message.
+ */
+export type SagaHandlerClass = new () => SagaHandlerInstance;
 
 export type CommandHandler = CommandHandlerFunction | CommandHandlerClass;
 export type QueryHandler = QueryHandlerFunction | QueryHandlerClass;

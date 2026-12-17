@@ -10,7 +10,7 @@ export class AppDispatcher {
   private static instance: AppDispatcher | null = null;
   private static initialized = false;
 
-  private constructor() {}
+  private constructor() { }
 
   /**
    * Get the singleton instance of AppDispatcher.
@@ -61,39 +61,39 @@ export class AppDispatcher {
     //   // Placeholder for future implementation
     //   // This block will handle local domain dispatch
     // } else {
-      // Send RabbitMQ message for external domains
-      const bus = Bus.getInstance().get();
+    // Send RabbitMQ message for external domains
+    const bus = Bus.getInstance().get();
 
-     if (obj.kind === 'query') {
-       // Transform QueryObject to bus-rabbitmq query format
-       return await bus.sendQuery(
-         {
-           kind: 'query',
-           namespace: obj.namespace,
-            name: obj.name,
-           payload: obj.payload,
-         },
-         { timeoutMs: 5000 }
-       );
-      } else if (obj.kind === 'command') {
-        // Transform CommandObject to bus-rabbitmq command format
-        return await bus.sendCommand(
-          {
-            id: obj.id,
-            kind: 'command',
-            namespace: obj.namespace,
-            name: obj.name,
-            payload: obj.payload,
-            context: {
-              aggregateId: obj.options.aggregateId,
-              events: obj.options.events,
-            },
-            // Enable RPC response when events are awaited or listeners are registered
-            awaitResponse: (obj.options.events && obj.options.events.length > 0) ||
-                          (obj.options.listeners && obj.options.listeners.length > 0),
-          }
-        );
-      }
+    if (obj.kind === 'query') {
+      // Transform QueryObject to bus-rabbitmq query format
+      return await bus.sendQuery(
+        {
+          kind: 'query',
+          namespace: obj.namespace,
+          name: obj.name,
+          payload: obj.payload,
+        },
+        { timeoutMs: 5000 }
+      );
+    } else if (obj.kind === 'command') {
+      // Transform CommandObject to bus-rabbitmq command format
+      return await bus.sendCommand(
+        {
+          id: obj.id,
+          kind: 'command',
+          namespace: obj.namespace,
+          name: obj.name,
+          payload: obj.payload,
+          context: {
+            aggregateId: obj.options.aggregateId,
+            events: obj.options.events,
+          },
+          // Enable RPC response when events are awaited or listeners are registered
+          awaitResponse: (obj.options.events && obj.options.events.length > 0) ||
+            (obj.options.listeners && obj.options.listeners.length > 0),
+        }
+      );
+    }
     // }
   }
 

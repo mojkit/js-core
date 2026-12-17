@@ -4,8 +4,23 @@ import { registerListeners } from "./bus/listeners";
 import type { ResolvedMojkitConfig } from "./config/types";
 import { AppDispatcher } from "./services/AppDispatcher";
 
-// Export configuration types
-export type { MojkitConfig, DomainConfig } from "./config/types";
+// Export configuration and handler types
+export type {
+  MojkitConfig,
+  DomainConfig,
+  CommandHandler,
+  CommandHandlerFunction,
+  CommandHandlerClass,
+  CommandHandlerInstance,
+  QueryHandler,
+  QueryHandlerFunction,
+  QueryHandlerClass,
+  QueryHandlerInstance,
+  SagaHandler,
+  SagaHandlerFunction,
+  SagaHandlerClass,
+  SagaHandlerInstance,
+} from "./config/types";
 
 // Export event publishing API
 export * from "./bus/events";

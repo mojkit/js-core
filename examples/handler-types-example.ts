@@ -11,6 +11,7 @@
  */
 
 import type { HandlerContext } from "../bus/types";
+import type { DomainConfig } from "../config/types";
 
 // ============================================================================
 // Function-based handlers
@@ -60,7 +61,7 @@ class InvoiceCreatedSagaHandler {
 // Domain configuration mixing both styles
 // ============================================================================
 
-export default {
+const domain: DomainConfig = {
   commands: {
     login: loginCommand,                    // async function
     logout: LogoutCommandHandler,           // class constructor, not an instance
@@ -74,3 +75,5 @@ export default {
     "Billing.Invoice.InvoiceCreated": InvoiceCreatedSagaHandler,
   },
 };
+
+export default domain;

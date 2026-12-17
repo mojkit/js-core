@@ -410,6 +410,21 @@ Three forms actually run. Import the context type from `bus/types` inside this r
 import type { HandlerContext } from "../bus/types";
 ```
 
+Handler types are exported from the package entry:
+
+```typescript
+import type {
+  CommandHandler,
+  CommandHandlerFunction,
+  CommandHandlerClass,
+} from "@mojkit/core";
+```
+
+`CommandHandler` is `CommandHandlerFunction | CommandHandlerClass`. The class
+form is a constructor type (`new (...) => CommandHandlerInstance`), because the
+config stores the class, not an instance. `QueryHandler` and `SagaHandler` follow
+the same pattern.
+
 ### Async function or arrow function
 
 In Bun, `async function` and arrow functions have no `.prototype`, so they stay on the function path.

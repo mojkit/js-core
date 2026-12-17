@@ -2,6 +2,8 @@
 
 Read `docs/GUIDE.md` before adding a service, a handler, a config sample, or an edit to startup, dispatch, events, or errors. That file is the contract. This file is the checklist. When they disagree, `docs/GUIDE.md` wins and this file should be updated to match it.
 
+This framework is still a work in progress, so don't sweat backwards compatibility.
+
 ## What this package is
 
 `@mojkit/core` starts one Bun process: load `mojkit.config.ts`, connect to RabbitMQ, register command/query/saga listeners, and expose the `app` proxy from `@mojkit/app-service`. Domain code talks to other domains only through that bus.
