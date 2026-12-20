@@ -76,6 +76,14 @@ export class AppDispatcher {
         { timeoutMs: 5000 }
       );
     } else if (obj.kind === 'command') {
+      const awaitedEvents = obj.options.events;
+      // Wait for a reply when the caller awaited the command, or explicitly
+      // asked to await events/listeners.
+      const awaitResponse =
+        obj.awaitResponse === true ||
+        (awaitedEvents && awaitedEvents.length > 0) ||
+        (obj.options.listeners && obj.options.listeners.length > 0);
+
       // Transform CommandObject to bus-rabbitmq command format
       return await bus.sendCommand(
         {
@@ -86,11 +94,10 @@ export class AppDispatcher {
           payload: obj.payload,
           context: {
             aggregateId: obj.options.aggregateId,
-            events: obj.options.events,
+            ...(awaitedEvents && awaitedEvents.length > 0 && { awaitedEvents }),
+            messageId: obj.id,
           },
-          // Enable RPC response when events are awaited or listeners are registered
-          awaitResponse: (obj.options.events && obj.options.events.length > 0) ||
-            (obj.options.listeners && obj.options.listeners.length > 0),
+          awaitResponse: awaitResponse === true,
         }
       );
     }

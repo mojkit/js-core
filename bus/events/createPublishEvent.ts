@@ -45,8 +45,11 @@ export interface RPCContext {
   /** List of event names that should be sent to the reply queue */
   awaitedEvents: string[];
 
-  /** Name of the reply queue to send RPC responses to */
+  /** Reply address (named queue or amq.rabbitmq.reply-to) */
   replyQueue: string;
+
+  /** AMQP correlation id used to match the reply to the pending RPC request */
+  correlationId?: string;
 }
 
 /**
@@ -135,12 +138,16 @@ export function createPublishEvent(
 
     // If RPC context is present and this event is awaited, send to reply queue
     if (rpcContext && rpcContext.awaitedEvents.includes(eventName)) {
-      await bus.sendToReplyQueue(rpcContext.replyQueue, {
-        type: 'event',
-        messageId: rpcContext.messageId,
-        eventName,
-        payload: payloadWithMeta,
-      });
+      await bus.sendToReplyQueue(
+        rpcContext.replyQueue,
+        {
+          type: 'event',
+          messageId: rpcContext.messageId,
+          eventName,
+          payload: payloadWithMeta,
+        },
+        rpcContext.correlationId,
+      );
     }
 
     // Send the event via the bus

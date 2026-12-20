@@ -130,8 +130,10 @@ export function createReject(
       _meta: meta,
     };
 
-    // If RPC context is present, send error response to reply queue
-    if (rpcContext) {
+    // Legacy named reply queues need an explicit error response. For direct
+    // reply-to RPC, the throw below is turned into the error reply by the
+    // transport consumer.
+    if (rpcContext && !rpcContext.correlationId) {
       await bus.sendToReplyQueue(rpcContext.replyQueue, {
         type: 'error',
         messageId: rpcContext.messageId,

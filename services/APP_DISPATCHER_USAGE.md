@@ -29,19 +29,24 @@ await bus.sendCommand({
   payload: obj.payload,
   context: {
     aggregateId: obj.options.aggregateId,
-    events: obj.options.events,
+    awaitedEvents: obj.options.events,
+    messageId: obj.id,
   },
-  awaitResponse:
+  awaitResponse: obj.awaitResponse === true ||
     (obj.options.events?.length ?? 0) > 0 ||
     (obj.options.listeners?.length ?? 0) > 0,
 });
 ```
 
-`awaitResponse` is false for a plain call. The promise resolves `undefined`. The handler return value is not returned to the caller.
+Three command modes:
 
-`.await("OrderCreatedEvent")` stores those names on `options.events`, which becomes `context.events`. The transport only copies `context.awaitedEvents` and `context.messageId` onto the CloudEvent. The listener builds an RPC context only when `messageId`, `awaitedEvents`, and `replyQueue` are all present. So `.await()` does not complete when that event is published. It does set `awaitResponse`, and the caller then waits for the handler return value or thrown error.
+- `await app.Ns.cmd(payload)` → `awaitResponse: true`, resolves with the handler result or rejects with its error.
+- `app.Ns.cmd(payload).await("EventName")` → `awaitResponse: true`, resolves with the first matching event payload or rejects. The handler result is ignored for event-await calls.
+- `app.Ns.cmd(payload)` without `await` → `awaitResponse` unset, dispatched fire-and-forget, resolves `undefined`; errors are not delivered to the caller.
 
-`.on(eventName, handler)` is not invoked. Its presence only sets `awaitResponse`.
+The waiting call gets a reply on success even when the handler returns `undefined`; the caller then resolves `undefined`.
+
+`.on(eventName, handler)` is not invoked. Its presence marks the command as awaiting.
 
 Queries:
 

@@ -22,6 +22,9 @@ export type {
   SagaHandlerInstance,
 } from "./config/types";
 
+// Export handler context type
+export type { HandlerContext } from "./bus/types";
+
 // Export event publishing API
 export * from "./bus/events";
 

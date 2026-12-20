@@ -498,19 +498,31 @@ Query listeners currently label `publishEvent` / `reject` metadata with `handler
 ### Commands
 
 ```typescript
-await app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 });
+// RPC: waits for the handler's return value or thrown error.
+const result = await app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 });
+
+// Event-await: waits for OrderCreatedEvent (resolves with the event payload)
+// or rejects if the handler throws/rejects.
+const event = await app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 })
+  .await("OrderCreatedEvent");
+
+// Fire-and-forget: dispatches without waiting for a reply.
+app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 });
 
 await app.Order.Management("order-1").confirm({ by: "staff-9" });
-
-await app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 })
-  .await("OrderCreatedEvent");
 ```
 
-`awaitResponse` on the bus command is `true` only when `.await()` added event names or `.on()` added listeners. A plain `await app.X.Y.command(payload)` is fire-and-forget: the promise resolves `undefined`, and the handler's return value is discarded by the caller.
+The three invocation modes:
 
-`.await("OrderCreatedEvent")` only copies those names onto `options.events`, which the dispatcher stores as `context.events`. The transport copies `context.awaitedEvents` and `context.messageId` into the CloudEvent, not `context.events`. The listener builds an RPC context only when `extensions.messageId`, `extensions.awaitedEvents`, and `extensions.replyQueue` are all set. A normal `app` call therefore does **not** complete when that event is published. What `.await()` does today is flip `awaitResponse` to `true`, so the caller waits for the handler's return value (or its thrown error) on the command reply queue.
+1. `await app.Ns.cmd(payload)` sends an RPC command (`awaitResponse: true`) and resolves with the handler's return value, or rejects with its error.
+2. `app.Ns.cmd(payload).await("EventName", ...)` also sends an RPC command and resolves with the first matching awaited event payload, or rejects if the handler throws/rejects. The handler return value is not used for awaited-event calls.
+3. `app.Ns.cmd(payload)` without `await` or `.await()` is fire-and-forget (`awaitResponse` unset). It still dispatches; the returned thenable resolves `undefined` and the handler result is discarded. Errors are not delivered to the caller.
 
-`.on(eventName, handler)` is the same: the callback is kept on the in-memory dispatch object and is never invoked by core. It only contributes to `awaitResponse`. The same event name cannot be passed to both `.await()` and `.on()`; app-service throws if you do.
+`AppDispatcher` passes `options.events` as `context.awaitedEvents` and `obj.id` as `context.messageId`; the transport copies both onto the CloudEvent. The listener builds an RPC context from `rawMessage.replyTo` and `rawMessage.correlationId` when `extensions.awaitedEvents` is non-empty, so `publishEvent` can send the awaited event back to the waiting caller.
+
+A waiting command receives a reply even when the handler returns `undefined`: the consumer sends `{ kind: "command-response", correlationId, timestamp }`, and the caller resolves `undefined`. Return an object from handlers whose RPC callers need a result.
+
+`.on(eventName, handler)` still does not invoke the callback; it marks the command as awaiting and records the listener on the dispatch object. The same event name cannot be passed to both `.await()` and `.on()`; app-service throws if you do.
 
 Command payload must be a single object.
 
@@ -604,7 +616,7 @@ A non-object payload is wrapped as `{ value: payload, _meta }`.
 
 The event is published on the **handler's** namespace. To receive `OrderCreatedEvent` from a handler in `Order.Management`, the saga key is `Order.Management.OrderCreatedEvent`.
 
-If an RPC context is present and `awaitedEvents` contains the event name, the same payload is also sent to `replyQueue` as `{ type: "event", messageId, eventName, payload }`. `app` does not create that RPC context today (section 8).
+If an RPC context is present and `awaitedEvents` contains the event name, the same payload is also sent to the caller's direct reply-to address as `{ type: "event", messageId, eventName, payload }` with the request's AMQP `correlationId`. That resolves the waiting `.await(eventName)` call with the event payload.
 
 Publish after the state change that the event describes. `publishEvent` rejects when the broker rejects; that rejection fails the handler unless you catch it.
 
@@ -771,7 +783,7 @@ It is not `instanceof RemoteServiceError` from `@mojkit/core`. Branch on `name`,
 
 ```typescript
 try {
-  await app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 }).await("ignored");
+  await app.Order.Management.placeOrder({ sku: "WIDGET", quantity: 2 });
 } catch (error) {
   if (
     error instanceof Error &&
@@ -784,9 +796,11 @@ try {
 }
 ```
 
-This `catch` runs only when the call actually waits: command `.await()` / `.on()`, or any query. A fire-and-forget command does not surface the handler error to the caller. The handler error is still logged by the consumer, and a `reject` still publishes its error event.
+This `catch` runs only when the call actually waits: plain `await app.Ns.cmd(...)`, `.await(eventName)`, `.on(...)`, or any query. A fire-and-forget command (called without `await`) does not surface the handler error to the caller. The handler error is still logged by the consumer, and a `reject` still publishes its error event.
 
 Fire-and-forget commands (`awaitResponse` not set) do not wait for a reply. Handler failures there are nack'd and not delivered to the caller.
+
+On success, a message with `extensions.correlationId` and a `replyTo` address gets `{ kind: "command-response", correlationId, result, timestamp }`. When the handler returns `undefined`, `result` is omitted and the waiting caller resolves `undefined` rather than timing out. Messages without a `replyTo` address (events and fire-and-forget commands) get no reply.
 
 Sagas have no caller. Their thrown errors are wrapped and nack'd. A `reject` inside a saga still publishes `<fullSagaKey>ErrorEvent` before the throw.
 
@@ -917,17 +931,15 @@ Do not implement a service against these, and do not "correct" this guide back t
 1. `getConfig` and `ConfigGenerator` are gone. Use `Config.getInstance().load()`.
 2. There is no HTTP server in core.
 3. `app` always uses RabbitMQ. In-process dispatch is commented out.
-4. Plain `await app.Ns.command(payload)` does not return the handler result. Only `.await()` / `.on()` set `awaitResponse`.
-5. `.await(eventNames)` does not subscribe to those events. The names are stored on `context.events`, and the transport reads `context.awaitedEvents`.
-6. `.on(eventName, handler)` does not call `handler`.
-7. Fluent query payloads are arrays of `{ method, args }`. Handlers read `payload.methods`. Those shapes are not converted.
-8. The `{ timeoutMs: 5000 }` argument on `sendQuery` is not read by `RabbitMQMojkitTransport.sendQuery`.
-9. `context.reject` / `MojkitError` does not preserve `errorCode` on the RPC reply. The reply code becomes `COMMAND_HANDLER_ERROR`, `QUERY_HANDLER_ERROR`, or `SAGA_HANDLER_ERROR`. The business code is on the `<handlerName>ErrorEvent` payload.
-10. Broker failures throw `Error` with `name === "RemoteServiceError"`, not the `RemoteServiceError` class.
-11. Query `publishEvent` / `reject` metadata uses `handlerType: "command"`. Sagas use `"event"`.
-12. Register class constructors, not instances.
-13. Saga keys must contain a dot. Query keys must not be written as `namespace.queryName`; the domain key is already the namespace.
-14. `examples/listener-registration-example.ts` comments that say query keys are parsed like saga keys are wrong.
+4. `.on(eventName, handler)` does not call `handler`.
+5. Fluent query payloads are arrays of `{ method, args }`. Handlers read `payload.methods`. Those shapes are not converted.
+6. The `{ timeoutMs: 5000 }` argument on `sendQuery` is not read by `RabbitMQMojkitTransport.sendQuery`.
+7. `context.reject` / `MojkitError` does not preserve `errorCode` on the RPC reply. The reply code becomes `COMMAND_HANDLER_ERROR`, `QUERY_HANDLER_ERROR`, or `SAGA_HANDLER_ERROR`. The business code is on the `<handlerName>ErrorEvent` payload.
+8. Broker failures throw `Error` with `name === "RemoteServiceError"`, not the `RemoteServiceError` class.
+9. Query `publishEvent` / `reject` metadata uses `handlerType: "command"`. Sagas use `"event"`.
+10. Register class constructors, not instances.
+11. Saga keys must contain a dot. Query keys must not be written as `namespace.queryName`; the domain key is already the namespace.
+12. `examples/listener-registration-example.ts` comments that say query keys are parsed like saga keys are wrong.
 
 ## 15. Other documents
 

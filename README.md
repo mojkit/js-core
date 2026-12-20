@@ -63,14 +63,17 @@ Saga keys must be `namespace.eventName` (split on the last dot). Command and que
 ```typescript
 import { app } from "@mojkit/core";
 
-// Fire-and-forget. Resolves undefined. The handler return value is not returned.
+// Fire-and-forget: dispatches without waiting.
+app.Order.Management.placeOrder({ sku: "WIDGET" });
+
+// RPC: waits for the handler's return value or thrown error.
 await app.Order.Management.placeOrder({ sku: "WIDGET" });
 
-// Waits for the handler's return value or thrown error.
+// Event-await: waits for OrderCreatedEvent (event payload) or an error/reject.
 await app.Order.Management.placeOrder({ sku: "WIDGET" }).await("OrderCreatedEvent");
 ```
 
-`.await("OrderCreatedEvent")` does not wait for that event. It only makes the call wait for the command reply. Details are in [docs/GUIDE.md](docs/GUIDE.md).
+Details are in [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Events and errors
 

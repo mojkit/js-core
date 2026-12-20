@@ -19,8 +19,10 @@ This framework is still a work in progress, so don't sweat backwards compatibili
 - `context.reject(...)` publishes `<handlerName>ErrorEvent`, then throws. It does not preserve `errorCode` on the RPC reply. `ErrorHandler` re-wraps `MojkitError` as `COMMAND_HANDLER_ERROR`, `QUERY_HANDLER_ERROR`, or `SAGA_HANDLER_ERROR` because `MojkitError` is not `instanceof` the exported `SerializableError`.
 - Throw `new SerializableError(message, code, context)` when the RPC caller must see `error.code`.
 - The bus client throws `new Error` with `name === "RemoteServiceError"`. Do not write `instanceof RemoteServiceError` for that failure.
-- `AppDispatcher` sends every command and query to RabbitMQ. Plain `await app.Ns.command(payload)` is fire-and-forget (`awaitResponse` is false) and resolves `undefined`.
-- `.await(eventNames)` and `.on(...)` only flip `awaitResponse`. They do not wait for those events and do not invoke `.on` callbacks. The transport looks for `context.awaitedEvents`; the dispatcher writes `context.events`.
+- `AppDispatcher` sends every command and query to RabbitMQ. A command invocation has three modes: plain `await app.Ns.command(payload)` waits for the RPC result/error; `.await(eventName)` waits for that event payload or an error/reject; `app.Ns.command(payload)` without `await` is fire-and-forget and still dispatches.
+- `AppDispatcher` maps `options.events` to `context.awaitedEvents` and `obj.id` to `context.messageId`. Listener RPC context uses the incoming request's direct `replyTo` and `correlationId`, so `publishEvent` can resolve awaited events.
+- `.on(eventName, handler)` marks the command as waiting but does not invoke `handler` in core.
+- Messages that carry `extensions.correlationId` and a `replyTo` address always get a reply on success, even when the handler returns `undefined`; a waiting caller resolves `undefined`. Events and fire-and-forget commands have no `replyTo` and get no reply.
 - Fluent queries put an array of `{ method, args }` on `payload`. Handlers read `payload.methods`. `AppDispatcher` does not convert one into the other. Tests that exercise chains call `bus.sendQuery` with `{ methods: [...] }`.
 - Query listeners set `handlerType: "command"` on event/reject metadata. Sagas set `"event"`.
 - Reset `Config`, `Bus`, `AppDispatcher`, and `Mojkit` between tests. Do not assume two objects in one process have two bus connections.

@@ -85,18 +85,23 @@ export class ListenerRegistrar {
             busMessage.message.body?.context?.correlationId ??
             randomUUID();
 
-          // Extract RPC context from message extensions if present
+          // Build event-await RPC context from the awaited events and the
+          // incoming request's direct reply-to address.
           let rpcContext: RPCContext | undefined;
-          const extensions = busMessage.message.body?.extensions;
+          const rawMessage = busMessage.message;
+          const extensions = rawMessage.body?.extensions;
+          const awaitedEvents = extensions?.awaitedEvents;
           if (
-            extensions?.messageId &&
-            extensions?.awaitedEvents &&
-            extensions?.replyQueue
+            Array.isArray(awaitedEvents) &&
+            awaitedEvents.length > 0 &&
+            rawMessage.replyTo &&
+            rawMessage.correlationId
           ) {
             rpcContext = {
-              messageId: extensions.messageId,
-              awaitedEvents: extensions.awaitedEvents,
-              replyQueue: extensions.replyQueue,
+              messageId: extensions?.messageId ?? rawMessage.correlationId,
+              awaitedEvents,
+              replyQueue: rawMessage.replyTo,
+              correlationId: rawMessage.correlationId,
             };
           }
 
